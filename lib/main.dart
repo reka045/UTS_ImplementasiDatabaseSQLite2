@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(const MyApp());
@@ -35,6 +37,7 @@ class ListUserDataPage extends StatefulWidget {
 }
 
 class _ListUserDataPageState extends State<ListUserDataPage> {
+
   List<UserModel> userList = [
     UserModel(id: 1, nama: "satu", umur: 10),
     UserModel(id: 2, nama: "dua", umur: 11),
@@ -44,6 +47,43 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
 
   final TextEditingController nameController = TextEditingController();
   final TextEditingController umurController = TextEditingController();
+
+  // ================= TAMBAHAN =================
+  @override
+  void initState() {
+    super.initState();
+    loadData();
+  }
+
+  Future<void> saveData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    List<Map<String, dynamic>> data = userList.map((e) => {
+      "id": e.id,
+      "nama": e.nama,
+      "umur": e.umur,
+    }).toList();
+
+    prefs.setString("users", jsonEncode(data));
+  }
+
+  Future<void> loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final dataString = prefs.getString("users");
+
+    if (dataString != null) {
+      List data = jsonDecode(dataString);
+
+      setState(() {
+        userList = data.map((e) => UserModel(
+          id: e["id"],
+          nama: e["nama"],
+          umur: e["umur"],
+        )).toList();
+      });
+    }
+  }
+  // ============================================
 
   void form({int? id}) {
     if (id != null) {
@@ -61,11 +101,10 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
       builder: (context) {
         return Padding(
           padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
+              20,
+              20,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -131,6 +170,7 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
       });
     }
 
+    saveData(); // ✅ TAMBAHAN
     Navigator.pop(context);
   }
 
@@ -140,8 +180,7 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
       builder: (context) {
         return AlertDialog(
           title: const Text("Konfirmasi Hapus"),
-          content:
-              const Text("Apakah kamu yakin ingin menghapus user ini?"),
+          content: const Text("Apakah kamu yakin ingin menghapus user ini?"),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -150,8 +189,10 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
             TextButton(
               onPressed: () {
                 setState(() {
-                  userList.removeWhere((element) => element.id == id);
+                  userList.removeWhere((element) => element.id! == id);
                 });
+
+                saveData(); // ✅ TAMBAHAN
                 Navigator.pop(context);
               },
               child: const Text("Hapus"),
@@ -160,6 +201,13 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
         );
       },
     );
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    umurController.dispose();
+    super.dispose();
   }
 
   @override
@@ -179,7 +227,7 @@ class _ListUserDataPageState extends State<ListUserDataPage> {
               title: Text(user.nama),
               subtitle: Text("Umur: ${user.umur}"),
               trailing: Row(
-                mainAxisSize: MainAxisSize.min, // FIX ERROR
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     onPressed: () => form(id: user.id),
